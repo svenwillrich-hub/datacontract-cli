@@ -1,0 +1,7 @@
+customer_id,legal_name,vat_id,country_code,segment,contact_email,source_system,source_records,updated_at
+C-10001,Nordwind Logistik GmbH,DE123456789,DE,industry,info@nordwind-logistik.example,erp,3,2026-06-30T06:00:00
+C-10002,Hansa Druck AG,DE234567890,DE,industry,einkauf@hansa-druck.example,erp,2,2026-06-30T06:00:00
+C-10003,Alpen Textil GmbH,ATU12345678,AT,retail,office@alpen-textil.example,crm,1,2026-06-30T06:00:00
+C-10004,Helvetia Pharma SA,,CH,industry,,crm,2,2026-06-30T06:00:00
+C-10005,Stadtwerke Lindental,DE345678901,DE,public,vergabe@lindental.example,erp,4,2026-06-30T06:00:00
+C-10006,Kupfer Elektronik SE,DE456789012,DE,retail,info@kupfer-elektronik.example,erp,1,2026-06-30T06:00:00

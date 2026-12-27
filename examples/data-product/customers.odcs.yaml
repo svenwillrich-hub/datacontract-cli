@@ -1,0 +1,138 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: urn:datacontract:masterdata:golden-customers
+name: Golden Customers
+version: 1.0.0
+status: active
+domain: masterdata
+dataProduct: golden-customers
+description:
+  purpose: One agreed record per customer, merged from ERP and CRM, as the join key for all other data products.
+  usage: Join on customer_id. Use segment and country_code for reporting.
+  limitations: Refreshed once a day. Contact data is personal data and must not be used for marketing without consent.
+
+tags:
+  - master-data
+  - golden-record
+
+team:
+  name: Master Data Management
+  description: Owns the data product and decides on changes to this contract.
+  members:
+    - username: customer-data-owner
+      role: Data Owner
+      description: Accountable for purpose, access and quality targets.
+    - username: customer-data-steward
+      role: Data Steward
+      description: Resolves records that could not be merged automatically.
+
+roles:
+  - role: customer_reader
+    access: read
+    description: All columns except contact data.
+    firstLevelApprovers: Data Steward
+  - role: customer_contact_reader
+    access: read
+    description: Includes contact data. Requires a documented legal basis.
+    firstLevelApprovers: Data Owner
+    secondLevelApprovers: Data Protection Officer
+
+servers:
+  - server: local
+    type: local
+    path: customers.csv
+    format: csv
+    delimiter: ","
+
+schema:
+  - name: customers
+    physicalType: table
+    description: One row per real-world customer.
+    dataGranularityDescription: One row per customer_id
+    properties:
+      - name: customer_id
+        businessName: Customer number
+        description: Stable identifier. Survives merges and is never reused.
+        logicalType: string
+        required: true
+        unique: true
+        primaryKey: true
+        logicalTypeOptions:
+          pattern: ^C-[0-9]{5}$
+      - name: legal_name
+        businessName: Legal name
+        description: Name from the leading system, including the legal form.
+        logicalType: string
+        required: true
+        classification: internal
+      - name: vat_id
+        businessName: VAT ID
+        description: Empty if the customer has none or it is not known yet.
+        logicalType: string
+        classification: internal
+        quality:
+          - type: sql
+            description: Two customers with the same VAT ID are an undetected duplicate.
+            dimension: uniqueness
+            query: |
+              SELECT COUNT(*) FROM (
+                SELECT vat_id FROM customers WHERE vat_id IS NOT NULL GROUP BY vat_id HAVING COUNT(*) > 1
+              ) AS duplicates
+            mustBe: 0
+          - type: sql
+            description: At least 80 percent of customers in the EU have a VAT ID.
+            dimension: completeness
+            query: |
+              SELECT 100.0 * COUNT(vat_id) / COUNT(*) FROM customers WHERE country_code <> 'CH'
+            mustBeGreaterOrEqualTo: 80
+      - name: country_code
+        businessName: Country
+        description: ISO 3166-1 alpha-2 code.
+        logicalType: string
+        required: true
+        logicalTypeOptions:
+          minLength: 2
+          maxLength: 2
+      - name: segment
+        businessName: Customer segment
+        logicalType: string
+        required: true
+        quality:
+          - type: sql
+            description: Only agreed segments are used.
+            dimension: conformity
+            query: SELECT COUNT(*) FROM customers WHERE segment NOT IN ('industry', 'retail', 'public')
+            mustBe: 0
+      - name: contact_email
+        businessName: Contact e-mail
+        description: May identify a person. Only visible to customer_contact_reader.
+        logicalType: string
+        classification: restricted
+        tags:
+          - pii
+      - name: source_system
+        businessName: Leading system
+        description: System that provided the legal name.
+        logicalType: string
+        required: true
+      - name: source_records
+        businessName: Merged records
+        description: Number of source records behind this customer.
+        logicalType: integer
+        required: true
+        logicalTypeOptions:
+          minimum: 1
+      - name: updated_at
+        logicalType: timestamp
+        required: true
+
+slaProperties:
+  - property: retention
+    value: 10
+    unit: y
+    element: customers.updated_at
+
+support:
+  - channel: master-data-questions
+    tool: email
+    url: mailto:masterdata@company.example
